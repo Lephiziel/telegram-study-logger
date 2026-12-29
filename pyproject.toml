@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "telegram-study-logger"
-version = "0.5.0"
+version = "0.6.0"
 description = "Local automatic Telegram chat journal with voice and video transcription"
 requires-python = ">=3.11,<3.14"
 dependencies = [
@@ -12,7 +12,7 @@ dependencies = [
   "psutil>=6,<8",
   "platformdirs>=4,<5",
   "portalocker>=3,<4",
-  "faster-whisper==1.2.1",
+  "numpy>=1.26,<3",
   "av==16.1.0",
   "httpx[socks]>=0.27,<1",
   "tzdata>=2025.1",
@@ -32,3 +32,4 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

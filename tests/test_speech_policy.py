@@ -86,8 +86,8 @@ def test_verbatim_grammar_slang_and_repetitions_are_not_edited(
             return "en", 0.9, [("en", 0.9)]
 
         def transcribe(self, audio, **kw):
-            assert kw["task"] == "transcribe" and kw["temperature"] == 0
-            assert kw["condition_on_previous_text"] is False
+            assert kw["task"] == "transcribe"
+            assert "initial_prompt" not in kw  # TinyASR has no instruction prompt.
             return iter([segment([(original, 0.9)])]), SimpleNamespace(language="en")
 
     t = Transcriber(cfg, tmp_path)
@@ -95,7 +95,7 @@ def test_verbatim_grammar_slang_and_repetitions_are_not_edited(
     assert t.run(tmp_path / "voice.ogg")["text"] == original.strip()
 
 
-def test_suspicious_script_is_retried_with_stricter_context(cfg, tmp_path, monkeypatch):
+def test_suspicious_script_is_retried_with_wider_beam(cfg, tmp_path, monkeypatch):
     setup_audio(monkeypatch)
     calls = []
 
@@ -114,7 +114,7 @@ def test_suspicious_script_is_retried_with_stricter_context(cfg, tmp_path, monke
     result = t.run(tmp_path / "voice.ogg")
     assert result["text"] == "Hello there." and len(calls) == 2
     assert calls[1]["beam_size"] > calls[0]["beam_size"]
-    assert "Only English and Russian" in calls[1]["initial_prompt"]
+    assert calls[1]["language"] == calls[0]["language"] == "en"
     assert result["segments"][0]["retried"] is True
 
 

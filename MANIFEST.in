@@ -1,0 +1,4 @@
+include README.md README_RU.md
+include native/Cargo.toml native/Cargo.lock
+recursive-include native/src *.rs
+recursive-include native/vendor *.rs *.toml *.md LICENSE

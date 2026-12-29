@@ -11,6 +11,27 @@ from zoneinfo import ZoneInfo
 from platformdirs import user_data_path
 from tzlocal import get_localzone_name
 
+LEGACY_WHISPER_MODELS = {
+    "tiny",
+    "base",
+    "small",
+    "medium",
+    "large",
+    "large-v1",
+    "large-v2",
+    "large-v3",
+    "large-v3-turbo",
+    "turbo",
+    "tiny.en",
+    "base.en",
+    "small.en",
+    "medium.en",
+    "distil-small.en",
+    "distil-medium.en",
+    "distil-large-v2",
+    "distil-large-v3",
+}
+
 
 def default_timezone() -> str:
     """Use the OS timezone when it has an IANA name; otherwise offer UTC."""
@@ -69,7 +90,7 @@ class Config:
     history_since: str | None = None
     export_mode: str = "history"
     history_days: int = 30
-    model: str = "small"
+    model: str = "en-ru-uk"
     language: str | None = None
     multilingual: bool = True
     speech_languages: list[str] = field(default_factory=lambda: ["en", "ru"])
@@ -129,6 +150,10 @@ class Config:
             ids.add(chat.chat_id)
         if not isinstance(self.multilingual, bool):
             raise ValueError("multilingual должен быть true или false")
+        if self.model in LEGACY_WHISPER_MODELS:
+            raise ValueError(
+                "Whisper заменён на TinyASR: выбери en-ru-uk или локальную .tzf модель"
+            )
         if (
             not isinstance(self.speech_languages, list)
             or not self.speech_languages
@@ -185,6 +210,8 @@ class Config:
     @classmethod
     def load(cls, root: Path) -> Config:
         values = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        if values.get("model") in LEGACY_WHISPER_MODELS:
+            values["model"] = "en-ru-uk"
         values["extra_chats"] = [Chat(**chat) for chat in values.get("extra_chats", [])]
         obj = cls(**values)
         obj.validate()

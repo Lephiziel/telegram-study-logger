@@ -226,8 +226,8 @@ async def setup(root: Path):
             Path(prompt("Папка выгрузки", default_output)).expanduser().resolve()
         )
         model = prompt(
-            "Модель: tiny / base / small / medium (small = баланс качества и скорости)",
-            previous.model if previous else "small",
+            "TinyASR: en-ru-uk или путь к локальной .tzf модели",
+            previous.model if previous else "en-ru-uk",
         )
         lang = prompt(
             "Язык: auto (смесь языков) / en / ru / другой код (один язык)",
@@ -356,8 +356,13 @@ def main():
     worker.add_argument("--stop-file", type=Path)
     speech = sub.add_parser("speech", help="Языки распознавания без повторного входа")
     speech.add_argument("language", help="auto для смеси языков; en/ru для одного")
-    speech.add_argument("--model", help="small/medium/large-v3 или локальная модель")
+    speech.add_argument("--model", help="TinyASR: en-ru-uk или локальная .tzf модель")
     speech.add_argument("--languages", help="Разрешённые языки auto, например en,ru")
+    asr = sub.add_parser("asr", help="Подготовить локальную модель TinyASR")
+    asr.add_argument("action", choices=["prepare"])
+    asr.add_argument(
+        "--offline", action="store_true", help="Проверить кэш без скачиваний"
+    )
     videos = sub.add_parser(
         "videos", help="Распознавать обычные видео (ссылки всегда исключены)"
     )
@@ -457,7 +462,7 @@ def main():
                 print(f"Обработчик запущен: {instance_running(root, 'worker')}")
                 print(f"Telegram найден: {telegram_running(cfg.process_names)}")
                 print(
-                    f"Распознавание: {'auto/multilingual' if cfg.multilingual else cfg.language or 'auto/single'}; модель: {cfg.model}"
+                    f"Распознавание: TinyASR {'auto/multilingual' if cfg.multilingual else cfg.language or 'auto/single'}; модель: {cfg.model}"
                 )
                 print(
                     f"Языки auto: {', '.join(cfg.speech_languages)}; фрагменты: {cfg.speech_chunk_seconds} сек."
@@ -475,6 +480,19 @@ def main():
             print(
                 f"История синхронизирована; сообщений после контрольной точки: {count}."
             )
+        elif args.cmd == "asr":
+            cfg = Config.load(root)
+            print(
+                "Подготовка TinyASR (EN/RU/UK + определение языка + VAD)…", flush=True
+            )
+            with maintenance(root):
+                transcriber = Transcriber(cfg, root)
+                model = transcriber.load(offline=args.offline)
+                model.close()
+                cfg.save(root)
+            print(
+                "TinyASR готова. Распознавание выполняется локально; старые расшифровки сохранены."
+            )
         elif args.cmd == "speech":
             cfg = Config.load(root)
             cfg.multilingual = args.language == "auto"
@@ -485,13 +503,6 @@ def main():
                 if not cfg.multilingual:
                     parser.error("--languages применяется только к speech auto")
                 cfg.speech_languages = [s.strip() for s in args.languages.split(",")]
-            if cfg.multilingual and cfg.model in {
-                "tiny.en",
-                "base.en",
-                "small.en",
-                "medium.en",
-            }:
-                cfg.model = cfg.model.removesuffix(".en")
             with maintenance(root):
                 cfg.save(root)
             print(

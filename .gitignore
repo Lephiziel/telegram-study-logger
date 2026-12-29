@@ -27,3 +27,5 @@ temporary-media/
 media-cache/
 .speech-test-cache/
 .speech-test-results/
+native/target/
+!native/Cargo.lock

@@ -37,7 +37,9 @@ def exported_record(row: dict) -> dict:
     } | {
         "outgoing": bool(row["outgoing"]),
         "forwarded": bool(row["forwarded"]),
-        "transcript_source": "local_whisper" if row["transcript"] is not None else None,
+        "transcript_source": (row.get("transcript_source") or "local_whisper")
+        if row["transcript"] is not None
+        else None,
         "segments": json.loads(row["segments"]) if row["segments"] else [],
     }
 
@@ -189,7 +191,7 @@ def export_dirty(store: Store, cfg: Config, *, now=None) -> int:
                 "own_posts": cfg.own_posts,
                 "timezone": cfg.timezone,
                 "schema_version": 1,
-                "transcription_source": "local_whisper",
+                "transcription_source": "local_tinyasr",
                 "history_since": cfg.history_since,
                 "export_mode": cfg.export_mode,
                 "history_days": cfg.history_days,
