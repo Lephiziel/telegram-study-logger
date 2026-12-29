@@ -28,32 +28,32 @@ Turn Telegram chats and personal channels into a searchable language-learning jo
 
 ### What your archive looks like
 
-<sub>Example of the actual daily Markdown format, with fictional messages.</sub>
+<sub>Example of the daily Markdown structure, with fictional messages and labels translated into English.</sub>
 
 ```markdown
 # English Practice — 2026-12-29
 
-Часовой пояс: `Asia/Yekaterinburg`.
+Time zone: `UTC`.
 
-Расшифровки созданы автоматически; ошибки распознавания возможны.
+Transcripts are generated automatically; recognition errors are possible.
 
-## 09:15:00+05:00 · Alex · я → · #101
+## 09:15:00+00:00 · Alex · me → · #101
 
 > Today I'm going to record a short vlog.
 
-## 09:18:00+05:00 · Alex · я → · #102
+## 09:18:00+00:00 · Alex · me → · #102
 
-Тип: `voice` · 24 сек.
+Type: `voice` · 24 sec.
 
-**Автоматическая расшифровка:**
+**Automatic transcription:**
 
 > I wanted to talk about my morning routine.
 
-## 09:32:00+05:00 · Alex · я → · #103
+## 09:32:00+00:00 · Alex · me → · #103
 
-Тип: `video` · 130 сек.
+Type: `video` · 130 sec.
 
-**Автоматическая расшифровка:**
+**Automatic transcription:**
 
 > Today was a pretty busy day...
 ```
