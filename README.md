@@ -1,12 +1,54 @@
+<div align="center">
+
 # Telegram Study Logger
 
-Automatically export selected Telegram chats and channels to Markdown and JSONL.
-Voice messages, video notes and optional ordinary videos are transcribed locally
-with **Telegram TinyASR**.
+**Your conversations. Your practice. Your progress.**
 
-[Русская инструкция](README_RU.md) · [Validation](VALIDATION.md)
+Turn Telegram chats and personal channels into a searchable language-learning journal — automatically, with local speech recognition.
 
-## Version 0.6: TinyASR replaces Whisper
+![TinyASR](https://img.shields.io/badge/ASR-Telegram%20TinyASR-229ED9?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.11–3.13-3776AB?style=flat-square)
+![Platforms](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20%7C%20macOS-555?style=flat-square)
+![Local ASR](https://img.shields.io/badge/Inference-Local-27845B?style=flat-square)
+
+[Get started](#install) · [Upgrade](#upgrade-an-installed-logger) · [Commands](#maintenance-commands) · [Русская инструкция](README_RU.md)
+
+</div>
+
+---
+
+## Built for everyday language practice
+
+| Capture | Transcribe | Review |
+| :--- | :--- | :--- |
+| Selected chats and personal channels | Voice notes, video notes and optional vlogs | Daily Markdown and structured JSONL |
+| Automatic catch-up after offline periods | English and Russian, including mixed speech | Separate original text, transcripts and durations |
+
+### How it works
+
+```mermaid
+flowchart LR
+    A["Telegram chats"] --> B["Local logger"]
+    B --> C["Message journal"]
+    B --> D["Media cache"]
+    D --> E["TinyASR · local CPU"]
+    E --> C
+    C --> F["Markdown"]
+    C --> G["JSONL"]
+```
+
+Set up once, then use Telegram normally. The background watcher handles synchronization while Telegram Desktop is running.
+
+> [!NOTE]
+> Speech recognition runs locally. Telegram connectivity is still required for synchronization. No paid transcription API or GPU is required.
+
+## TinyASR · v0.6
+
+| Model downloads | Recognition pack | Export formats |
+| :--- | :--- | :--- |
+| **37.4 MiB** | **EN / RU / UK** | **Markdown / JSONL** |
+
+[Validation and test coverage](VALIDATION.md) · [CI and platform builds](https://github.com/Lephiziel/telegram-study-logger/actions)
 
 The default recognizer is the quantized `en-ru-uk` pack. The pinned recognizer,
 TinyLID and Silero VAD download about **37.4 MiB** in total. The native runtime is
@@ -33,6 +75,8 @@ Existing settings, chats, session and journal are retained. Known Whisper model
 names in old settings migrate to `en-ru-uk`. Existing transcripts remain
 `local_whisper`; new ones are `local_tinyasr`. Retranscription is explicit.
 Old Whisper model cache and unused packages are not automatically deleted.
+
+---
 
 ## Install
 
@@ -194,6 +238,8 @@ and `setup` enable startup. Stop with `uninstall` before `setup` or manual confi
 edits, then use `install`. On Linux, startup prefers a user systemd service,
 falling back to XDG Autostart. Custom window managers need working startup
 integration; `systemctl --user status telegram-study-logger.service` checks it.
+
+---
 
 ## Limits and privacy
 
