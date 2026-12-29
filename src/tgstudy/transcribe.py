@@ -5,21 +5,18 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-from faster_whisper.audio import decode_audio
-from faster_whisper.vad import VadOptions, get_speech_timestamps
 
+from .audio import SAMPLE_RATE, decode_audio
 from .config import Config
+from .tinyasr import SOURCE, TinyModel
 
-SAMPLE_RATE = 16000
-VERBATIM_PROMPT = (
-    "Um, uh, yeah, I mean... Ну, э-э... "
-    "English and Russian conversation. Verbatim speech, including grammar mistakes, "
-    "slang, profanity, fillers and repetitions. No translation or correction."
-)
-STRICT_PROMPT = (
-    VERBATIM_PROMPT
-    + " Only English and Russian are expected. Unclear speech: [unclear]."
-)
+
+def get_speech_timestamps(audio, *, model=None):
+    if not len(audio) or not np.any(audio):
+        return []
+    if model is None:
+        raise ValueError("TinyASR model required for VAD")
+    return model.speech(audio)
 
 
 def expected_language(model, audio, languages, fallback=None) -> str:
@@ -44,7 +41,7 @@ def language_regions(
 ) -> list[dict]:
     """Probe overlapping speech windows, then join adjacent windows of one language.
 
-    A decoder's default 30-second window can silently omit the minority language.
+    TinyASR accepts one language per decode; long mixed windows can omit the minority language.
     Detecting languages first lets each decoder retain the context of a full
     utterance, instead of cutting every sentence into short recognition windows.
     Sample offsets stay on the original timeline, including silence.
@@ -137,62 +134,26 @@ def recognition_chunks(
     return chunks
 
 
-class MultilingualModelRequired(ValueError):
-    pass
-
-
 class Transcriber:
     def __init__(self, cfg: Config, root: Path):
         self.cfg = cfg
         self.root = root
         self.model = None
 
-    def load(self):
+    def load(self, *, offline=False):
         if self.model is None:
-            import onnxruntime
-            from faster_whisper import WhisperModel
-            from faster_whisper.tokenizer import _LANGUAGE_CODES
-
-            onnxruntime.disable_telemetry_events()
-
-            if any(code not in _LANGUAGE_CODES for code in self.cfg.speech_languages):
-                raise ValueError("UnsupportedExpectedSpeechLanguage")
-
-            model_name = self.cfg.model
-            if self.cfg.multilingual and model_name in {
-                "tiny.en",
-                "base.en",
-                "small.en",
-                "medium.en",
-            }:
-                model_name = model_name.removesuffix(".en")
-            self.model = WhisperModel(
-                model_name,
-                device="cpu",
-                compute_type="int8",
-                cpu_threads=self.cfg.cpu_threads,
-                num_workers=1,
-                download_root=str(self.root / "models"),
-            )
-            if self.cfg.multilingual and not self.model.model.is_multilingual:
-                self.model = None
-                raise MultilingualModelRequired("MultilingualModelRequired")
+            self.model = TinyModel(self.cfg, self.root, offline=offline)
         return self.model
 
     def run(self, path: Path) -> dict:
         model = self.load()
-        if self.cfg.multilingual:
+        if self.cfg.multilingual or self.cfg.language is None:
             return self.run_multilingual(model, path)
         segments, info = model.transcribe(
             str(path),
             language=self.cfg.language,
-            multilingual=False,
             task="transcribe",
-            beam_size=5,
-            vad_filter=True,
-            condition_on_previous_text=False,
-            chunk_length=30,
-            temperature=0.0,
+            beam_size=4,
         )
         parts = []
         for s in segments:  # The actual inference is lazy; consume it in this thread.
@@ -201,18 +162,23 @@ class Transcriber:
                     "start": round(s.start, 3),
                     "end": round(s.end, 3),
                     "text": s.text.strip(),
+                    "language": info.language,
+                    "confidence_available": False,
                     "avg_logprob": s.avg_logprob,
                     "no_speech_prob": s.no_speech_prob,
                 }
             )
         text = " ".join(p["text"] for p in parts).strip()
-        return {"text": text, "language": info.language, "segments": parts}
+        return {
+            "text": text,
+            "language": info.language,
+            "segments": parts,
+            "source": SOURCE,
+        }
 
     def run_multilingual(self, model, path: Path) -> dict:
         audio = decode_audio(str(path), sampling_rate=SAMPLE_RATE)
-        speech = get_speech_timestamps(
-            audio, VadOptions(min_silence_duration_ms=100, speech_pad_ms=0)
-        )
+        speech = get_speech_timestamps(audio, model=model)
         regions = language_regions(model, audio, speech, self.cfg.speech_languages)
         chunks = recognition_chunks(regions, speech, self.cfg.speech_chunk_seconds)
         parts = []
@@ -236,35 +202,14 @@ class Transcriber:
                 else min(len(audio), region["end"] + padding)
             )
             check_script = set(self.cfg.speech_languages) <= {"en", "ru"}
-            prompt = (
-                VERBATIM_PROMPT
-                if check_script
-                else (
-                    "Verbatim conversation. Keep mistakes, fillers and repetitions. "
-                    "Expected languages: " + ", ".join(self.cfg.speech_languages)
-                )
-            )
             detected, _, _ = model.detect_language(audio=audio[clip_start:clip_end])
             suspicious = False
             for attempt in range(2):
                 segments, info = model.transcribe(
                     audio[clip_start:clip_end],
                     language=region["language"],
-                    multilingual=False,
                     task="transcribe",
-                    beam_size=5 if attempt == 0 else 10,
-                    vad_filter=True,
-                    condition_on_previous_text=False,
-                    chunk_length=30,
-                    word_timestamps=True,
-                    temperature=0.0,
-                    initial_prompt=prompt
-                    if attempt == 0
-                    else (
-                        STRICT_PROMPT
-                        if check_script
-                        else prompt + ". No translation or correction."
-                    ),
+                    beam_size=4 if attempt == 0 else 8,
                 )
                 segments = list(segments)
                 suspicious = (
@@ -280,7 +225,7 @@ class Transcriber:
                 )
                 if not suspicious:
                     break
-            # Whisper can silently collapse repeated utterances in a long
+            # A decoder can silently collapse repeated utterances in a long
             # clip, returning timestamps for only its first half. VAD tells
             # us whether the untranscribed tail still contains actual speech.
             # Re-decode smaller partitions, discarding the original hypothesis
@@ -334,7 +279,10 @@ class Transcriber:
                     w
                     for w in words
                     if info.language not in self.cfg.speech_languages
-                    or w.probability < self.cfg.unclear_word_probability
+                    or (
+                        w.probability is not None
+                        and w.probability < self.cfg.unclear_word_probability
+                    )
                     or (check_script and unexpected_script(w.word))
                 ]
                 text = "".join(
@@ -355,6 +303,9 @@ class Transcriber:
                         "text": text,
                         "raw_text": "".join(w.word for w in words).strip(),
                         "language": region["language"],
+                        "confidence_available": all(
+                            w.probability is not None for w in words
+                        ),
                         "retried": attempt > 0,
                         "coverage_retried": coverage_depth > 0,
                         "unexpected_language_vote": detected
@@ -363,7 +314,9 @@ class Transcriber:
                         "uncertain_words": [
                             {
                                 "text": w.word.strip(),
-                                "probability": round(w.probability, 4),
+                                "probability": round(w.probability, 4)
+                                if w.probability is not None
+                                else None,
                                 "start": round(clip_start / SAMPLE_RATE + w.start, 3),
                                 "end": round(clip_start / SAMPLE_RATE + w.end, 3),
                             }
@@ -377,4 +330,5 @@ class Transcriber:
             "text": " ".join(p["text"] for p in parts).strip(),
             "language": regions[0]["language"] if regions else None,
             "segments": parts,
+            "source": SOURCE,
         }

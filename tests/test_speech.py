@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import av
 import numpy as np
 import pytest
-from faster_whisper.audio import decode_audio
-from faster_whisper.vad import get_speech_timestamps
+from tgstudy.audio import decode_audio
+from tgstudy.transcribe import get_speech_timestamps
 
 import tgstudy.transcribe as speech_module
 from tgstudy.transcribe import SAMPLE_RATE, Transcriber, language_regions
@@ -69,11 +69,7 @@ def test_recognizer_consumes_lazy_segments_and_preserves_language(
 
         def transcribe(self, path, **kwargs):
             assert kwargs["task"] == "transcribe"
-            assert kwargs["vad_filter"] is True
-            assert kwargs["condition_on_previous_text"] is False
-            assert kwargs["multilingual"] is False
             assert kwargs["language"] == "en"
-            assert kwargs["word_timestamps"] is True
             return iter(
                 [
                     SimpleNamespace(
@@ -113,7 +109,6 @@ def test_multilingual_does_not_force_saved_english_language(
 
         def transcribe(self, path, **kwargs):
             assert kwargs["language"] == "ru"
-            assert kwargs["multilingual"] is False
             assert kwargs["task"] == "transcribe"
             return iter(
                 [
@@ -252,6 +247,7 @@ def test_silent_recording_does_not_invent_a_transcript(cfg, tmp_path, monkeypatc
         "text": "",
         "language": None,
         "segments": [],
+        "source": "local_tinyasr",
     }
 
 
@@ -407,7 +403,7 @@ def test_fixed_language_remains_opt_in(cfg, tmp_path):
 
     class Model:
         def transcribe(self, path, **kwargs):
-            assert kwargs["language"] == "ru" and kwargs["multilingual"] is False
+            assert kwargs["language"] == "ru"
             return iter([]), SimpleNamespace(language="ru")
 
     transcriber = Transcriber(cfg, tmp_path)
@@ -415,31 +411,23 @@ def test_fixed_language_remains_opt_in(cfg, tmp_path):
     assert transcriber.run(tmp_path / "speech.ogg")["text"] == ""
 
 
-def test_english_only_named_model_upgrades_to_multilingual(cfg, tmp_path, monkeypatch):
-    import faster_whisper
-
+def test_transcriber_loads_tinyasr_once(cfg, tmp_path, monkeypatch):
     calls = []
 
-    def create(name, **kwargs):
-        calls.append(name)
-        return SimpleNamespace(model=SimpleNamespace(is_multilingual=True))
+    def create(config, root, **kwargs):
+        calls.append((config.model, root, kwargs))
+        return SimpleNamespace(languages=["en", "ru", "uk"])
 
-    monkeypatch.setattr(faster_whisper, "WhisperModel", create)
-    cfg.model = "small.en"
-    Transcriber(cfg, tmp_path).load()
-    assert calls == ["small"]
+    monkeypatch.setattr(speech_module, "TinyModel", create)
+    transcriber = Transcriber(cfg, tmp_path)
+    assert transcriber.load() is transcriber.load()
+    assert calls == [("en-ru-uk", tmp_path, {"offline": False})]
 
 
-def test_custom_english_only_model_rejected_for_multilingual(
-    cfg, tmp_path, monkeypatch
-):
-    import faster_whisper
+def test_native_model_load_errors_are_not_silently_replaced(cfg, tmp_path, monkeypatch):
+    def invalid(*args, **kwargs):
+        raise ValueError("UnsupportedTinyASRModel")
 
-    monkeypatch.setattr(
-        faster_whisper,
-        "WhisperModel",
-        lambda *a, **kw: SimpleNamespace(model=SimpleNamespace(is_multilingual=False)),
-    )
-    cfg.model = str(tmp_path / "custom-english-only")
-    with pytest.raises(ValueError, match="MultilingualModelRequired"):
+    monkeypatch.setattr(speech_module, "TinyModel", invalid)
+    with pytest.raises(ValueError, match="UnsupportedTinyASRModel"):
         Transcriber(cfg, tmp_path).load()

@@ -22,7 +22,7 @@ class Store:
             kind TEXT NOT NULL, text TEXT NOT NULL, reply_to INTEGER,
             forwarded INTEGER NOT NULL, edited_at TEXT, media_key TEXT,
             duration_seconds REAL, media_bytes INTEGER NOT NULL DEFAULT 0,
-            transcript TEXT, transcript_language TEXT, segments TEXT,
+            transcript TEXT, transcript_language TEXT, segments TEXT, transcript_source TEXT,
             transcription_state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
             retry_at REAL NOT NULL DEFAULT 0, error TEXT,
             PRIMARY KEY(chat_id, message_id)
@@ -33,6 +33,15 @@ class Store:
         CREATE INDEX IF NOT EXISTS messages_day ON messages(chat_id, day, date_utc);
         CREATE INDEX IF NOT EXISTS messages_pending ON messages(chat_id, transcription_state, retry_at);
         """)
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(messages)")}
+        if "transcript_source" not in columns:
+            with self.db:
+                self.db.execute(
+                    "ALTER TABLE messages ADD COLUMN transcript_source TEXT"
+                )
+                self.db.execute(
+                    "UPDATE messages SET transcript_source='local_whisper' WHERE transcript IS NOT NULL"
+                )
 
     def close(self):
         self.db.close()
@@ -74,6 +83,7 @@ class Store:
                 else:
                     updated.update(
                         transcript=None,
+                        transcript_source=None,
                         transcript_language=None,
                         segments=None,
                         attempts=0,
@@ -139,6 +149,7 @@ class Store:
         error: str | None = None,
         retry_seconds: int = 0,
         expected_media_key: str | None = None,
+        source: str = "local_whisper",
     ):
         old = self.get(chat, mid)
         if not old or (
@@ -148,7 +159,7 @@ class Store:
         with self.db:
             self.db.execute(
                 """UPDATE messages SET transcription_state=?, transcript=?,
-                transcript_language=?, segments=?, error=?, attempts=attempts+1, retry_at=?
+                transcript_language=?, segments=?, error=?, transcript_source=?, attempts=attempts+1, retry_at=?
                 WHERE chat_id=? AND message_id=?""",
                 (
                     state,
@@ -158,6 +169,7 @@ class Store:
                     if segments is not None
                     else None,
                     error,
+                    source if transcript is not None else None,
                     time.time() + retry_seconds,
                     chat,
                     mid,
@@ -214,7 +226,7 @@ class Store:
                 self.db.execute(
                     """UPDATE messages SET kind='video_ignored',
                     transcription_state='not_applicable', transcript=NULL,
-                    transcript_language=NULL,segments=NULL,error=NULL,attempts=0,retry_at=0
+                    transcript_language=NULL,segments=NULL,transcript_source=NULL,error=NULL,attempts=0,retry_at=0
                     WHERE chat_id=? AND message_id=?""",
                     (chat, row["message_id"]),
                 )
@@ -254,7 +266,7 @@ class Store:
             for row in rows:
                 self.db.execute(
                     """UPDATE messages SET transcription_state='pending',
-                    transcript=NULL, transcript_language=NULL, segments=NULL,
+                    transcript=NULL, transcript_language=NULL, segments=NULL, transcript_source=NULL,
                     attempts=0, retry_at=0, error=NULL
                     WHERE chat_id=? AND message_id=?""",
                     (chat, row["message_id"]),

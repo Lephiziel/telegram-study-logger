@@ -1,4 +1,6 @@
 import sys
+import json
+from dataclasses import asdict
 from pathlib import Path
 
 from conftest import message
@@ -14,13 +16,13 @@ def test_speech_auto_upgrades_existing_english_setting(cfg, tmp_path, monkeypatc
     cfg.language = "en"
     cfg.model = "small.en"
     cfg.multilingual = False
-    cfg.save(tmp_path)
+    (tmp_path / "config.json").write_text(json.dumps(asdict(cfg)), encoding="utf-8")
     monkeypatch.setenv("TGSTUDY_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(sys, "argv", ["tgstudy", "speech", "auto"])
     cli.main()
     saved = Config.load(tmp_path)
     assert saved.language is None and saved.multilingual is True
-    assert saved.model == "small"
+    assert saved.model == "en-ru-uk"
     assert saved.chat_id == cfg.chat_id
 
 

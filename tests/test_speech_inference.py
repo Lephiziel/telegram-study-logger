@@ -1,7 +1,7 @@
 """Opt-in real ASR regression: synthesized bilingual speech, media, store, export.
 
 Run with TGSTUDY_REAL_SPEECH=1 after installing the speech-test extra.
-Downloads test-only Piper voices and Whisper small; needs no Telegram account.
+Downloads test-only Piper voices and pinned TinyASR models; needs no Telegram account.
 """
 
 import hashlib
@@ -17,8 +17,11 @@ import numpy as np
 import pytest
 from conftest import message
 
-from tgstudy.exporter import export_dirty
 import tgstudy.transcribe as speech_module
+from tgstudy.audio import decode_audio
+from tgstudy.config import Config
+from tgstudy.exporter import export_dirty
+from tgstudy.tinyasr import TinyModel
 from tgstudy.transcribe import Transcriber
 from tgstudy.worker import Worker
 
@@ -46,8 +49,6 @@ def trace_language_boundaries(tmp_path, monkeypatch):
 @pytest.fixture(scope="module")
 def speech_models(tmp_path_factory):
     import onnxruntime
-    from faster_whisper import WhisperModel
-    from faster_whisper.audio import decode_audio
     from piper import PiperVoice, SynthesisConfig
     from piper.download_voices import download_voice
 
@@ -72,7 +73,11 @@ def speech_models(tmp_path_factory):
             "что обе части сообщения остались в расшифровке.",
         ),
     ]:
-        download_voice(name, voices)
+        if (
+            not (voices / (name + ".onnx")).is_file()
+            or not (voices / (name + ".onnx.json")).is_file()
+        ):
+            download_voice(name, voices)
         voice = PiperVoice.load(voices / (name + ".onnx"))
         # Piper defaults randomize phoneme durations and waveform noise. That
         # made push/PR jobs exercise different audio for the same commit.
@@ -96,14 +101,18 @@ def speech_models(tmp_path_factory):
         path.write_bytes(recordings[0])
         print(f"{name} fixture sha256: {hashlib.sha256(recordings[0]).hexdigest()}")
         samples.append(decode_audio(str(path), sampling_rate=16000))
-    model = WhisperModel(
-        "small",
-        device="cpu",
-        compute_type="int8",
+    config = Config(
+        api_id=1,
+        api_hash="a" * 32,
+        chat_id=20,
+        chat_title="Synthetic speech",
+        own_id=10,
+        output_dir=str(root / "exports"),
         cpu_threads=2,
-        download_root=str(root / "models"),
     )
-    return model, samples
+    model = TinyModel(config, root)
+    yield model, samples
+    model.close()
 
 
 @pytest.mark.parametrize(

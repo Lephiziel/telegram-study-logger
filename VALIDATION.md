@@ -1,5 +1,33 @@
 # Validation
 
+## Version 0.6.0 — 2026-12-29
+
+- Replaced production Whisper with the official Telegram TinyASR Rust runtime,
+  pinned to upstream c2e03f26442ab2e4b9e14c3919a85eede2f86d84 (API 10,
+  Apache-2.0). Vendored source builds offline with no Cargo registry dependencies.
+- The default en-ru-uk pack, TinyLID and Silero VAD total 37.4 MiB compressed.
+  Downloads verify pinned compressed and decompressed SHA-256 values before use.
+- Linux: 134 fast tests passed, with five opt-in inference cases skipped. Tests
+  cover legacy configuration and database migration, mixed historical/new export
+  provenance, invalid audio, corrupt downloads and offline cached operation.
+- All five real TinyASR inference regressions passed locally in 32.39 seconds:
+  English-to-Russian and Russian-to-English OGG/Opus and MP4/AAC, plus a long
+  English-to-Russian-to-English recording retaining all five repeated utterances.
+  Piper synthesis disables both noise scales and must be byte-identical across
+  two passes. Inference ran with socket/connect syscalls denied and warmed caches.
+- The native runtime built successfully; its JSON escaping unit test passed.
+  The Linux wheel includes the native library and upstream license/attribution.
+- TinyASR API 10 accepts one language per decode. Host-side TinyLID/VAD language
+  regions retain the logger's multilingual routing and tail-coverage recovery.
+  TinyASR does not return word confidence: exports explicitly mark this unavailable.
+- Existing Whisper transcripts retain their source label. Updating does not
+  reprocess messages or delete the user's accounts, chats, exports or old caches.
+- These are synthetic regression checks, not a general accuracy comparison with
+  Whisper or measurements on the user's own recordings. Short language switches
+  remain difficult. Three-platform builds and real inference also run in CI;
+  consult the linked pull request for their current result.
+
+
 ## Version 0.5.0 — 2026-10-19
 
 - Linux: 125 fast tests passed; the five opt-in real-model inference tests were

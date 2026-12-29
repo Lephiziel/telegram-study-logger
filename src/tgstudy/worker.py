@@ -220,6 +220,7 @@ class Worker:
                 transcript=result["text"],
                 language=result["language"],
                 segments=result["segments"],
+                source=result.get("source", "local_tinyasr"),
             )
         except ProtectedContent:
             self.finish(job, state="error", error="protected_content")

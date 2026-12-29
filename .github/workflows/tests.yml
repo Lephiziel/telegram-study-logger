@@ -16,8 +16,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - uses: dtolnay/rust-toolchain@stable
       - run: python -m pip install '.[test]'
       - run: python -m pytest -q
+      - run: cargo test --offline --locked --manifest-path native/Cargo.toml
+      - run: python -m pip wheel --no-deps . --wheel-dir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-wheel-${{ matrix.os }}
+          path: dist/*.whl
+          retention-days: 14
   speech-inference:
     name: Real bilingual speech inference
     runs-on: ubuntu-latest
@@ -30,10 +38,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
       - uses: actions/cache@v4
         with:
           path: .speech-test-cache
-          key: bilingual-small-piper-1.8-v1
+          key: tinyasr-c2e03f2-piper-1.8-v1
       - run: python -m pip install '.[test,speech-test]'
       - run: python -m pytest tests/test_speech_inference.py -q --basetemp=.speech-test-results --junitxml=.speech-test-results/junit.xml
       - uses: actions/upload-artifact@v4
