@@ -1,13 +1,15 @@
 <div align="center">
 
+<img src="docs/assets/readme-banner.svg" alt="Telegram Study Logger — local language journal" width="100%" />
+
 # Telegram Study Logger
 
-**Your conversations. Your practice. Your progress.**
+**A local-first journal for language learners on Telegram.**
 
 Turn Telegram chats and personal channels into a searchable language-learning journal — automatically, with local speech recognition.
 
 ![TinyASR](https://img.shields.io/badge/ASR-Telegram%20TinyASR-229ED9?style=flat-square)
-![Python](https://img.shields.io/badge/Python-3.11–3.13-3776AB?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.11%20to%203.13-3776AB?style=flat-square)
 ![Platforms](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20%7C%20macOS-555?style=flat-square)
 ![Local ASR](https://img.shields.io/badge/Inference-Local-27845B?style=flat-square)
 
@@ -17,12 +19,32 @@ Turn Telegram chats and personal channels into a searchable language-learning jo
 
 ---
 
-## Built for everyday language practice
+## From conversation to study journal
 
 | Capture | Transcribe | Review |
 | :--- | :--- | :--- |
 | Selected chats and personal channels | Voice notes, video notes and optional vlogs | Daily Markdown and structured JSONL |
 | Automatic catch-up after offline periods | English and Russian, including mixed speech | Separate original text, transcripts and durations |
+
+### What your archive looks like
+
+<sub>Illustrative Markdown export — not a screenshot of a real conversation.</sub>
+
+```markdown
+## 2026-12-29
+
+09:15 · You · Text
+Today I'm going to record a short vlog.
+
+09:18 · You · Voice · 00:24
+Transcript: I wanted to talk about my morning routine.
+
+09:32 · You · Video · 02:10
+Transcript: Today was a pretty busy day...
+```
+
+Original messages, media durations and machine transcripts remain separate,
+so speech recognition never becomes a count of manually written words.
 
 ### How it works
 
