@@ -28,19 +28,34 @@ Turn Telegram chats and personal channels into a searchable language-learning jo
 
 ### What your archive looks like
 
-<sub>Illustrative Markdown export — not a screenshot of a real conversation.</sub>
+<sub>Example of the actual daily Markdown format, with fictional messages.</sub>
 
 ```markdown
-## 2026-12-29
+# English Practice — 2026-12-29
 
-09:15 · You · Text
-Today I'm going to record a short vlog.
+Часовой пояс: `Asia/Yekaterinburg`.
 
-09:18 · You · Voice · 00:24
-Transcript: I wanted to talk about my morning routine.
+Расшифровки созданы автоматически; ошибки распознавания возможны.
 
-09:32 · You · Video · 02:10
-Transcript: Today was a pretty busy day...
+## 09:15:00+05:00 · Alex · я → · #101
+
+> Today I'm going to record a short vlog.
+
+## 09:18:00+05:00 · Alex · я → · #102
+
+Тип: `voice` · 24 сек.
+
+**Автоматическая расшифровка:**
+
+> I wanted to talk about my morning routine.
+
+## 09:32:00+05:00 · Alex · я → · #103
+
+Тип: `video` · 130 сек.
+
+**Автоматическая расшифровка:**
+
+> Today was a pretty busy day...
 ```
 
 Original messages, media durations and machine transcripts remain separate,
